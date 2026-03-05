@@ -1,0 +1,74 @@
+\documentclass{rapportClass} % Classe de document (rapport)
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
+
+% -- test 
+
+\title{Rapport de Ttutorat}
+\author{Jade FRELAT}
+% -- Master 1 Informatique
+\date{\today}
+
+
+
+% Appliquer aussi aux pages de type 'plain' (début de chapitre, sommaire…)
+% \fancypagestyle{plain}{
+%   \fancyhf{}
+%   \fancyhead[L]{Rapport de Projet}
+%   \fancyhead[C]{M1 Informatique}
+%   \fancyhead[R]{Hugo}
+%   \fancyfoot[C]{\thepage}
+%   \renewcommand{\headrulewidth}{0.4pt}
+% }
+
+
+\begin{document}
+
+\begin{titlepage}
+    \thispagestyle{empty} % pas d'en-tête/pied ici
+    
+    \begin{center}
+        % Logo en haut
+        \includegraphics[width=1\textwidth]{assets/logo.png}\\[2cm]
+        
+        % Titre
+        {\Huge \textbf{Rapport de Projet}}\\[1cm]
+        {\Large Projet de tutorat S1}\\[1cm]
+
+        \vspace{1cm}
+        % Auteur
+       
+        \textbf{FRELAT Jade}\\[0.5cm]
+        
+        % Sous-titre
+        {\Large Master 1 Informatique}\\[2cm]
+        
+        % Date
+        \vfill
+        {\large \today}
+    \end{center}
+\end{titlepage}
+
+\newpage
+\thispagestyle{empty}
+\tableofcontents
+\newpage
+
+% ======================================================================================================================
+\chapter{Introduction}
+Dans le cadre de l'Unité d'Enseignement de Travaux d’Etudes et de Recherche du premier semestre de l'année 2025 - 2026,
+
+
+
+
+======================================================================================================================
+
+\chapter{blabla}
+\section{blabla}
+blabla
+
+% ================================================================================================
+
+
+\end{document}

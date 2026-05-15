@@ -1,0 +1,13 @@
+intervalle,data_type,nb de lignes,nb de colonnes,imputation,paramètres,MAE,RMSE,R2
+3,first_symptoms,456,289,drop,"{'estimator__max_depth': 5, 'learning_rate': 0.01, 'loss': 'linear', 'n_estimators': 100}",2.93467667036005,4.11853133984647,0.752784891766487
+4,first_symptoms,873,289,drop,"{'estimator__max_depth': 5, 'learning_rate': 0.01, 'loss': 'linear', 'n_estimators': 100}",2.76918731450468,3.83750978936667,0.804374350629065
+5,first_symptoms,1266,289,drop,"{'estimator__max_depth': 5, 'learning_rate': 0.01, 'loss': 'exponential', 'n_estimators': 100}",2.45052200858156,3.22894217823607,0.863918540798782
+6,first_symptoms,1449,289,drop,"{'estimator__max_depth': 10, 'learning_rate': 0.01, 'loss': 'linear', 'n_estimators': 50}",2.37104418450785,3.02911638233036,0.871415336852968
+7,first_symptoms,1499,289,drop,"{'estimator__max_depth': 5, 'learning_rate': 0.01, 'loss': 'linear', 'n_estimators': 100}",2.47553182245915,3.38507112716205,0.858848067986483
+8,first_symptoms,1468,289,drop,"{'estimator__max_depth': 5, 'learning_rate': 0.01, 'loss': 'linear', 'n_estimators': 100}",2.3065420911,3.155,0.878     
+9,first_symptoms,1038,578,drop,"{'estimator__max_depth': 5, 'learning_rate': 0.01, 'loss': 'exponential', 'n_estimators': 100}",2.30132741360849,3.12699089371637,0.890694324946439
+10,first_symptoms,900,578,drop,"{'estimator__max_depth': 15, 'learning_rate': 1, 'loss': 'linear', 'n_estimators': 300}",2.09005245783024,2.92045691686153,0.905778070237088
+11,first_symptoms,745,578,drop,"{'estimator__max_depth': 5, 'learning_rate': 0.01, 'loss': 'linear', 'n_estimators': 50}",2.2763714613622,3.07957382909014,0.892757349350204
+12,first_symptoms,740,289,drop,"{'estimator__max_depth': 10, 'learning_rate': 0.01, 'loss': 'linear', 'n_estimators': 50}",2.17265132932941,2.95099963488522,0.895268713225541
+14,first_symptoms,485,578,drop,"{'estimator__max_depth': 10, 'learning_rate': 0.01, 'loss': 'linear', 'n_estimators': 50}",2.25042268248512,3.30795940464736,0.880086203441737
+15,first_symptoms,270,578,drop,"{'estimator__max_depth': 10, 'learning_rate': 0.01, 'loss': 'square', 'n_estimators': 50}",2.37537471584247,3.02928758000695,0.89104266437876

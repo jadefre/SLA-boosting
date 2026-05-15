@@ -1,0 +1,7 @@
+intervalle,data_type,nb de lignes,nb de colonnes,imputation,paramètres,MAE,RMSE,R2
+1,fixed,3776,289,drop,"{'estimator__max_depth': 10, 'learning_rate': 0.01, 'loss': 'exponential', 'n_estimators': 200}",2.32057541241673,3.31267021732584,0.796511768807976
+2,fixed,2917,578,drop,"{'estimator__max_depth': 15, 'learning_rate': 1, 'loss': 'square', 'n_estimators': 200}",2.52074344224036,3.46306239431926,0.830595317099709
+3,fixed,2378,867,drop,"{'estimator__max_depth': 10, 'learning_rate': 0.01, 'loss': 'linear', 'n_estimators': 200}",2.21922951285023,3.03573178940757,0.887743209736142
+4,fixed,1697,1156,drop,"{'estimator__max_depth': 10, 'learning_rate': 1, 'loss': 'square', 'n_estimators': 100}",2.51886844117216,3.35678199647493,0.878783280992235
+5,fixed,510,1445,drop,"{'estimator__max_depth': 5, 'learning_rate': 1, 'loss': 'linear', 'n_estimators': 300}",2.51566366060954,3.24616135665196,0.900276798257461
+6,fixed,239,1734,drop,"{'estimator__max_depth': 10, 'learning_rate': 1, 'loss': 'linear', 'n_estimators': 300}",2.52173913043478,3.24372303540774,0.889898

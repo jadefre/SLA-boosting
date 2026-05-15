@@ -1,0 +1,14 @@
+intervalle,data_type,nb de lignes,nb de colonnes,imputation,paramètres,MAE,RMSE,R2
+3,first_symptoms,456,289,drop,"{'learning_rate': 0.1, 'max_depth': 5, 'n_estimators': 50, 'objective': 'reg:absoluteerror'}",3.04717718345532,4.221459183596,0.740273987803649
+4,first_symptoms,873,289,drop,"{'learning_rate': 0.1, 'max_depth': 5, 'n_estimators': 200, 'objective': 'reg:absoluteerror'}",2.86542742852946,3.82787770258005,0.80535515254264
+5,first_symptoms,1266,289,drop,"{'learning_rate': 0.1, 'max_depth': 5, 'n_estimators': 100, 'objective': 'reg:absoluteerror'}",2.38918102414985,3.23262243030061,0.863608160835322
+6,first_symptoms,1449,289,drop,"{'learning_rate': 0.1, 'max_depth': 5, 'n_estimators': 200, 'objective': 'reg:absoluteerror'}",2.44207995842243,3.1570492242407,0.860324588752143
+7,first_symptoms,1499,289,drop,"{'learning_rate': 0.1, 'max_depth': 5, 'n_estimators': 200, 'objective': 'reg:absoluteerror'}",2.47553780220992,3.35759474732301,0.861130208498932
+8,first_symptoms,1468,289,drop,"{'learning_rate': 0.1, 'max_depth': 5, 'n_estimators': 100, 'objective': 'reg:absoluteerror'}",2.40221759018431,3.60504776929738,0.842768951274434
+9,first_symptoms,1038,578,drop,"{'learning_rate': 0.1, 'max_depth': 5, 'n_estimators': 200, 'objective': 'reg:absoluteerror'}",2.33253845772423,3.18655868314097,0.88649021024521
+10,first_symptoms,900,578,drop,"{'learning_rate': 0.1, 'max_depth': 5, 'n_estimators': 50, 'objective': 'reg:squarederror'}",2.10193919605679,2.89763044080171,0.907245203269975
+11,first_symptoms,745,578,drop,"{'learning_rate': 0.1, 'max_depth': 10, 'n_estimators': 100, 'objective': 'reg:absoluteerror'}",2.50591819329112,3.36111672709276,0.872252182395997
+12,first_symptoms,740,289,drop,"{'learning_rate': 0.1, 'max_depth': 5, 'n_estimators': 300, 'objective': 'reg:absoluteerror'}",2.16859262752103,2.94932314409553,0.895387677091867
+13,first_symptoms,485,578,drop,"{'learning_rate': 0.1, 'max_depth': 10, 'n_estimators':100,'objective':'reg:absoluteerror'}",2.379,3.401,0.855
+14,first_symptoms, 371,578,drop,"{'learning_rate':0.1,'max_depth :5,'n_estimators':100,'objective':'reg:absoluteerror'}",2.534,3.175,0.88
+15,first_symptoms, 270,578,drop,"{'learning_rate':0.1,'max_depth':5,'n_estimators':200,'objective':'reg:absoluteerror'}",2.5540,3.4285,0.860

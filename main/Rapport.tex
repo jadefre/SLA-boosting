@@ -1,0 +1,1279 @@
+\documentclass{rapportClass} % Classe de document (rapport)
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
+\usepackage{xspace}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\usepackage{float}
+\usepackage{placeins}
+\newcommand\TODO[1]{\color{blue}\textbf{TODO}: \textit{#1}\color{black}}
+\newcommand\COMMENT[1]{\color{gray}\textbf{COMMENT}: \textit{#1}\color{black}}
+\newcommand\WARNING[1]{\color{orange}\textbf{WARNING}: \textit{#1}\color{black}}
+\newcommand\added[1]{\color{teal}#1\color{black}\xspace }
+\newcommand\remove[1]{\color{red}\raisebox{1ex}{\underline{\smash{\raisebox{-1ex}{#1}}}}\color{black}\xspace }
+\newcommand\replace[2]{\color{red}\raisebox{1ex}{\underline{\smash{\raisebox{-1ex}{#1}}}} \color{teal}#2\color{black}\xspace }
+
+% -- test 
+
+\title{Tutorship report}
+\author{Jade FRELAT}
+
+% -- Master 1 Informatique
+\date{\today}
+
+
+
+% Appliquer aussi aux pages de type 'plain' (début de chapitre, sommaire…)
+% \fancypagestyle{plain}{
+%   \fancyhf{}
+%   \fancyhead[L]{Rapport de Projet}
+%   \fancyhead[C]{M1 Informatique}
+%   \fancyhead[R]{Hugo}
+%   \fancyfoot[C]{\thepage}
+%   \renewcommand{\headrulewidth}{0.4pt}
+% }
+
+
+\begin{document}
+\begin{titlepage}
+    \thispagestyle{empty}
+
+    \begin{center}
+
+        
+
+        % Logo
+        \includegraphics[width=0.5\textwidth]{logo.png}\\[1.5cm]
+
+        % Title
+        {\Huge \textbf{Tutorship Report}}\\[0.8cm]
+        {\Large ALS Evolution Prediction}\\[1.5cm]
+
+        % Names
+        \textbf{Student:} Frelat Jade\\[0.5cm]
+        \textbf{Tutors:} Johan Montagnat -- Christel Dartigues-Pallez\\[0.5cm]
+
+        {\large Master 1 Computer Science}
+
+        \vfill
+
+
+        \textbf{\Large Abstract}\\[0.5cm]
+
+        \begin{minipage}{0.85\textwidth}
+        \small
+        Amyotrophic Lateral Sclerosis (ALS) is a progressive neurodegenerative disease whose evolution is difficult to predict. This project investigates the use of boosting algorithms to predict the ALSFRS-R score at the next trimester using clinical data from the PRO-ACT database. Several boosting methods were evaluated, including AdaBoost, Gradient Boosting, and XGBoost. The results show that boosting approaches generally outperform the baseline Random Forest model previously developed for ALS evolution prediction.
+        \end{minipage}
+
+        % Date at bottom
+        \vfill
+
+        {\large \today}
+
+    \end{center}
+\end{titlepage}
+
+\newpage
+\thispagestyle{empty}
+\tableofcontents
+\newpage
+
+% ======================================================================================================================
+\chapter{Introduction}
+Amyotrophic Lateral Sclerosis (ALS) is a terminal neurodegenerative disease whose cause remains unknown.
+The disease leads to the progressive degeneration of motor neurons, resulting in a gradual loss of muscle control. Patients experience difficulties performing essential functions such as speaking, eating, moving, and breathing.
+The evolution of symptoms is currently difficult to predict.
+The main tool used to measure the functional status of patients is the revised ALS Functional Rating Scale (ALSFRS-R), which is an updated version of the original ALSFRS.
+This scale consists of a questionnaire including 12 questions that evaluate different motor and respiratory functions, such as speech, swallowing, and mobility.
+Each item is scored on a scale from 0 (inability to perform the function) to 4 (normal functioning), resulting in a total score ranging from 0 to 48, where higher scores indicate better functional status.
+The questionnaire is typically completed approximately every three months by the patient with the assistance of a doctor.
+However, although the ALSFRS-R helps provide an overall idea of the patient's state, it is not sufficient to predict the evolution of the patient's symptoms.
+
+The Université Côte d’Azur research team "SPARKS" aims to help predict the evolution of the disease as accurately as possible using several regression machine learning methods in order to compare their performances in different contexts. 
+To achieve this, the team relies on PRO-ACT~\cite{proact}, a clinical database available for research on ALS.
+Currently, a Random Forest model predicting the ALSFRS 3 months ahead has been developed by Lucas Bouclier (PhD). 
+
+The goal of this tutorship is to implement a boosting model, which consists of improving the results of a naive regressor by iteratively correcting its errors, and to compare its performance to Random Forests.
+
+
+
+
+
+%======================================================================================================================
+
+\chapter{Data}
+
+The dataset used in this project comes from the PRO-ACT clinical database, which contains information such as ALSFRS scores, physiological data (e.g., blood test), and static patient data (e.g., family history) from approximately 11,000 patients.
+PRO-ACT data has been preprocessed by Lucas Bouclier~\cite{lucas} to make it suitable for machine learning algorithms. In particular, data is resampled to obtain regular ALSFRS-R measurements every trimesters.
+
+Each data file corresponds to a specific time range (in trimesters).
+In each file, each instance (row) represents a patient, and contains:
+\begin{itemize}
+    \item \textbf{Input data}: A set of features (columns) describing the patient ALSFRS-R answers during a given interval. Instead of storing all questionnaire responses from every appointment, there are several statistic per question per trimester, including the first value, central value, last value, minimum, maximum, mean, median, variance, and other statistical indicators.
+    
+    \item \textbf{Target value}: The value to predict which is the total ALSFRS-R score at the next trimester.
+\end{itemize}
+ It is thus possible to use data from the first trimester ($T_1$) to predict the second ($T_2$), from the first two trimesters ($T_1+T_2$) to predict the third ($T_3$), etc.
+
+
+These files are subclassified in 3 categories: 
+\begin{enumerate}
+    \item Fixed-window data: contains data from a fixed time-window of $n$ first trimesters ($T_1-T_n$)
+    \item Sliding-window data: contains all possible intervals of a given length.  For example, a patient followed for 12 months can generate multiple samples of length 3 trimesters: ($T_1-T_3$ and $T_2-T_4$). This method significantly increases the number of training data instances available for the model. However, the generated data are less homogeneous because the instances correspond to different stages of disease progression.
+    \item Data temporally aligned on first symptoms: in PRO-ACT, the time reference of each patient is the number of days since inclusion of this patient in the study. However, different patients enter the study at different disease stages. Temporally-aligned data use the registered date of disease first-symptoms appearance to align the temporal references for all patients. This produces more coherent data. However, this  strategy  reduces the amount of usable data because early disease stages are less frequently documented.
+\end{enumerate}
+
+
+% ================================================================================================
+
+\chapter{Boosting}
+
+\section{The general method}
+Boosting is an ensemble learning method that combines a set of naive models (weak learners) into one  more accurate model (strong learner). 
+This model is build sequentially. At each iteration the new model is trained to minimize the residual errors between model prediction and target values. 
+Given a training set $\{(x_1, y_1), \dots, (x_n, y_n)\}$, where $x_i$ represents the input data instances and $y_i$ the corresponding target value, boosting generates a \textit{boosted} model $F_m=\sum_{t=1}^m \alpha_t h_t$ from a set of weak learners $\{h_t\}$ weighted by coefficients $\{\alpha_t\}$. Let $\hat{y}_i^{(m)} = F_m(x_i)$ be the model prediction at iteration $m$.
+
+\section{Decision tree}
+For these experiments we considered decision trees as our weak learners.
+A decision tree is a supervised learning model used for classification or regression. 
+It consists of nodes connected by branches, where each internal node represents a feature and a threshold value x.
+For a given data point, if the value of the feature is less than x,
+the data follows the left branch; otherwise, it follows the right branch.
+This process continues until the data reaches a leaf node, which provides the final prediction.
+To construct the tree, we iteratively select the features and corresponding thresholds that best splits the data according to some criterion.
+
+\section{Adaboost} 
+An AdaBoost ~\cite{adaboost} regressor is a boosted model obtained by adapting the subsequent weak learners more specifically to the misclassified data.
+It begins by fitting a regressor (in our case, the decision tree) on the original dataset.
+Then, at each iteration, it adjusts the weights of the instances, giving more importance to those that caused an error during the previous iteration.
+All data instances are initially assigned equal weights:
+
+\[
+w_i^{(1)} = \frac{1}{n}, \quad \forall i = 1, \dots, n
+\]
+
+where $w_i^{(m)}$ corresponds to the weight of sample $x_i$ at iteration $m$.
+At each iteration $m$, the weak regressor $h_m(x)$ is trained on the weighted dataset.
+The weights are updated  according to the individual prediction error and the global weighted error.
+Let $e_i{(m)}$ be the normalised error (between 0 and 1)  of the instance $x_i$ at iteration $m$  depending of a loss function $L$ (linear, quadratic, or exponential).
+
+Let $E_m$ be the normalised global weighted error .
+$
+E_m = \frac{1}{n}\sum_{i=1}^n w_i^{(m)} e_i^{(m)}
+$
+For example, using the quadratic loss function, the normalized error is defined as:
+\[
+e_i^{(m)}= 
+\frac{\left(y_i - \hat{y}_i^{(m)}\right)^2}{M^{(m)}} \mathrm{\ where\ } M^{(m)} = \max_j\left(y_j - \hat{y}_j^{(m)}\right)^2 \mathrm{\ is\ a\ normalization\ factor}
+\]
+and the global weighted error:
+\[
+E^{(m)}=
+\frac{1}{n M^{(m)}}
+\sum_i
+w_i^{(m)}
+\left(y_i-\hat{y}_i^{(m)}\right)^2
+\]
+
+We know that
+$\hat{y}_i^{(m)} = F_m(x_i)= F_{m-1}(x_i)+ \alpha_m h_m(x_i)$
+so we can write:
+\[
+E^{(m)}=
+\frac{1}{n M^{(m)}}
+\sum_i
+w_i^{(m)}
+\left[
+(y_i-F_{m-1}(x_i))^2
++\alpha_m^2 h_m^2(x_i)
+-2\alpha_m h_m(x_i)(y_i-F_{m-1}(x_i))
+\right]
+\]
+
+where \(\alpha_m\) is the importance of the model \(F_m\).  
+The objective is to minimize the loss function, so we look for \(\alpha_m\) such that $dE_m / d\alpha_m=0$. 
+In our example, this gives:
+\[
+\alpha_m =
+\frac{
+\displaystyle
+\sum_{i=1}^{n}
+w_i^{(m)}
+h_m(x_i)
+\left(y_i-F_{m-1}(x_i)\right)
+}
+{
+\displaystyle
+\sum_{i=1}^{n}
+w_i^{(m)}
+h_m^2(x_i)
+}
+\]
+
+To then update the weights of the data instances in order to give more importance to the ones that lead to larger errors, we adjust the weights as follows for the next iteration:
+
+\[
+w_i^{(m)}
+=
+w_i^{(m-1)}
+\exp\left(
+\alpha_m e_i^{(m-1)}
+\right)
+\]
+
+
+
+\section{Gradient Boosting}
+
+
+
+The mathematician  Leo Breiman  observed that if the model were perfect then at each iteration $m$, the current prediction $F_m =\alpha_m h_m(x_i)$ would be equal to  the residuals $y_i-\hat{y}_i^{(m-1)}$. In this case the residuals  are proportional to the negative gradients of the mean squared error (MSE) loss function:
+
+\[
+L_{\mathrm{MSE}} = \frac{1}{n} \sum_i \left(y_i - \hat{y}_i^{(m-1)}\right)^2
+\]
+\[
+\frac{\partial L_{\mathrm{MSE}}}{\partial \hat{y}_i^{(m-1)}(x_i)} = -\frac{2}{n}\left(y_i-\hat{y}_i^{(m-1)}(x_i)\right) = -\frac{2}{n} \alpha_m h_m(x_i)
+\]
+
+
+The main idea of Gradient Boosting is to improve the model iteratively by minimizing the pseudo-residuals $r{(m)}$. While the residuals correspond to the exact difference between the target values and the predicted values, the pseudo-residuals depend on a chosen  loss function $L(y,\hat{y})$.
+At each iteration $m$, the pseudo-residuals are defined as the opposite of the gradient:
+
+\[
+r_m =
+- \frac{\partial L(y, \hat{y})}
+{\partial \hat{y}}
+\]
+
+The model is updated at each step according to:
+
+\[
+F_m(x) = F_{m-1}(x) + \alpha_m \cdot h_m(x)
+\]
+
+where $h_m(x)$ is the weak learner (decision tree)  trained at iteration $m$ to approximate the pseudo-residuals $r^{(m)}$, and $\alpha_m$ is the  weight associated to the new model.
+
+\subsection{Extreme Gradient Boosting (XGBoost)}
+XGBoost is an updated version of the Gradient Boosting that introduces several performance improvements. It adds a regularization term in the loss function to limit trees complexity and overfitting. It evaluates the loss function for each node added to the tree being constructed. It estimates the node information gain and stops tree construction if the gain becomes negative. Furthermore, the XGBoost standard implementation is parallelized.
+
+
+% It uses the Newton-Raphson method.
+% At each iteration the model $h_m(x)$ aims to predict
+
+% \[
+% \bar{y} =
+% \frac{g_m}{h_m}
+% \]
+
+% where $g_m$ corresponds to the gradient :
+
+% \[
+% \frac{\partial L(y, \hat{y})}{\partial \hat{y}}
+% \]
+
+% and $h_m$ corresponds to the hessien :
+
+% \[
+% \frac{\partial^2 L(y, \hat{y})}{\partial \hat{y}^2}
+% \] 
+
+%==============================================================================================
+
+\chapter{Experiment}
+
+Given a set of features corresponding to patients' responses to the ALSFRS-R questionnaire over $t$ trimesters, along with additional statistical features, the goal of these experiments is to estimate the global ALSFRS-R score for the following trimester.
+To achieve this, we used several boosting algorithms :  AdaBoost~\cite{adaalgo} and Gradient Boosting~\cite{gradalgo}  implemented in the \texttt{scikit-learn} library, as well as Extra Gradient Boosting.
+We divided the dataset in two subsets: a training set (70\% of the data), used to train the models, and a testing set (30\%), used to evaluate their performance.
+The performance of the models is evaluated  using the following metrics:
+
+\begin{itemize}
+
+    \item \textbf{Mean Absolute Error (MAE)}:
+    \[
+    \text{MAE} = \frac{1}{n} \sum_{i=1}^n |y_i - \hat{y}_i|
+    \]
+    This metric measures the average absolute difference between the predicted values and the observed values. The smaller the MAE, the better the model performance, with $0$ indicating a perfect prediction.
+
+    \item \textbf{Root Mean Squared Error (RMSE)}:
+    \[
+    \text{RMSE} = \sqrt{\frac{1}{n} \sum_{i=1}^n (y_i - \hat{y}_i)^2}
+    \]
+    This metric gives more importance to large errors, making it more sensitive to outliers. The smaller the RMSE, the better the model performance, with $0$ indicating a perfect prediction.
+    \item \textbf{Coefficient of Determination ($R^2$)}:
+    \[
+    R^2 = 1 - \frac{\sum_{i=1}^n (y_i - \hat{y}_i)^2}{\sum_{i=1}^n (y_i - \bar{y})^2}
+    \]
+    This metric corresponds to the quality of the model. 
+    It measures the model variance with respect to the training data variance.
+    It usually ranges between 0 and 1 (perfect model), but it can be negative if the model is not appropriate. 
+\end{itemize}
+\section{Data imputation}
+There is a large amount of missing data in the dataset. However, the boosting algorithms we use do not directly handle missing values, so preprocessing is required.
+Two strategies were considered.
+
+The first strategy consists in removing poorly informed features. We remove all features with less than 80\% of available values. Then, we keep only the samples (rows) that are fully completed for the remaining features. This ensures that the model is trained on clean and reliable data, but it reduces the size of the dataset.
+
+The second strategy consists in imputing a  missing value for a feature $f$ for a patient $p$ by the median value of feature $f$ computed on the training set only (the test set is not used to compute this median in order to avoid data leakage).
+Since we use decision trees as weak learners, this approach is reasonable because decision trees select features based on the best split. If a feature contains many imputed values, it becomes more homogeneous and is therefore less likely to be selected as a splitting feature. As a result, poorly informative features naturally have less impact on the model.
+\section{Random Handling}
+
+Although decision trees and boosting algorithms are largely deterministic, they still involve some randomness. In particular,  when multiple feature splits have the same evaluation score, the algorithm may rely on randomness to break ties.
+To ensure that our results are not dependent on the choice of the random seed, we have to  repeat each experiment  multiple times with different seeds. 
+
+
+\section{Parameter Tuning}
+
+The three algorithms considered in this work can be optimized through several hyperparameters, such as the number of iterations (i.e., number of weak learners), the learning rate etc.
+However, excessively optimizing these parameters on the training set may lead to overfitting. In such cases, the model effectively memorizes the target values associated with the training instances but fails to generalize to new data.
+To minimize this issue, a part of the training data is used as a validation set to evaluate the model during the tuning process. More specifically we apply cross-validation, which consists of splitting the training data into several folds and iteratively training and validating the model on different subsets. This approach provides a more robust estimate of the model’s performance and helps choosing the best parameters while preventing overfitting.
+
+
+\chapter{Results}
+\section{Imputation}
+
+Table~\ref{tab:imputation} presents the performance of an AdaBoost model depending on whether missing data are imputed using the median value or not.
+Each row corresponds to a different datafile. The first row represents a model trained using data from the first trimester ($T_1$) to predict the ALSFRS-R score at the second trimester ($T_2$). The second row corresponds to a model trained on data from the first two trimesters ($T_1$--$T_2$) to predict the score at the third trimester ($T_3$), and so on.
+%\FloatBarrier
+
+\begin{table}[htbp]
+\begin{center}    
+    \begin{tabular}{|l|r|r|l|r|r|r|}
+    \hline
+    training & nb samples & nb features & imputation & MAE & RMSE & $R^2$ \\
+    \hline 
+    \multirow{2}*{$T_1 \rightarrow T_2$} & 3776 & 323 & median &\textbf{2.409} & 3.434 & \textbf{0.781}\\
+     & 3776 & 289 & -- & 2.415 & \textbf{3.409} & 0.784 \\
+    \hline
+    \multirow{2}*{$T_{1-2} \rightarrow T_3$} & 2964 & 646 & median & 2.556 & 3.489 & 0.828 \\
+     & 2917 & 578 & -- & \textbf{2.513} & \textbf{3.456} & \textbf{0.831} \\
+    \hline
+    \multirow{2}*{$T_{1-3} \rightarrow T_4$} & 2459 & 969 & median & 2.378 & 3.308 & 0.868  \\
+     & 2378 & 867 & -- & \textbf{2.313} & \textbf{3.157} & \textbf{0.879}  \\
+    \hline
+    \multirow{2}*{$T_{1-4} \rightarrow T_5$} & 1806 & 1292 & median & 2.6.01 & 3.530 & 0.866  \\
+     & 1697 & 1156 & -- & \textbf{2.576} & \textbf{3.451} & \textbf{0.872}  \\
+    \hline
+    \multirow{2}*{$T_{1-5} \rightarrow T_6$} & 580 & 1615 & median & 2.925 & 3.842 & 0.856 \\
+     & 510 & 1445 & -- & \textbf{2.631} & \textbf{3.400} & \textbf{0.891}  \\
+    \hline
+    \multirow{2}*{$T_{1-6} \rightarrow T_7$} & 304 & 1734 & median & 3.152 & 4.418 & \textbf{0.809}  \\
+     & 239 & 1734 & -- & \textbf{2.623} & \textbf{3.407} & 0.879  \\
+    % \hline
+    % $T_{1-7}$ &  & median &   \\
+    % $T_{1-7}$ &  & -- &   \\
+    % \hline
+    % $T_{1-8}$ &  & median &   \\
+    % $T_{1-8}$ &  & -- &   \\
+    % \hline
+    % $T_{1-9}$ &  & median &   \\
+    % $T_{1-9}$ &  & -- &   \\
+    \hline
+    \end{tabular}
+    \caption{Impact of imputation choice on AdaBoost performance with fixed-window data}
+    \label{tab:imputation}
+\end{center}
+\end{table}
+
+% \section{Imputation}
+% \begin{figure}[h]
+%     \centering
+%     \includegraphics[width=1\textwidth]{imputation.png}
+%     \caption{Impact of imputation choice on AdaBoost performance with fixed-window data}
+%     \label{fig:imputation}
+% \end{figure}
+
+%\FloatBarrier
+
+The results (Table~\ref{tab:imputation}) show that imputing missing data with the median value tends to decrease performance. Consequently, for the following experiments, we adopt the strategy consisting of removing insufficiently filled features.
+
+
+\section{Random handling}
+
+This table presents the median performance metrics and their standard deviations obtained by running the model multiple times with different random seeds.
+
+%\FloatBarrier
+
+\begin{table}[htbp]
+\begin{center}    
+    \begin{tabular}{|l|r|r|r|r|r|}
+    \hline
+    training & nb samples & nb features & MAE & RMSE & R$^2$ \\
+    \hline 
+    $T_1$ & 3776 & 289 & $2.433 \pm 0.015 $ & $3.399 \pm 0.015 $ & $0.786 \pm  0.002 $ \\
+    \hline
+    $T_{1-2}$ & 2917 & 578 & $ 2.495 \pm 0.030 $ & $ 3.456 \pm 0.042 $ & $ 0.831 \pm 0.004 $ \\
+    \hline
+    $T_{1-3}$ & 2378 & 867 & $ 2.271 \pm 0.020 $ & $ 3.095 \pm 0.021 $ & $ 0.883 \pm 0.002 $ \\
+    \hline
+    $T_{1-4}$ & 1697 & 1156 & $ 2.544 \pm 0.016 $ & $ 3.368 \pm 0.024 $ & $ 0.878 \pm 0.002 $ \\
+    \hline
+    $T_{1-5}$ & 510 & 1445 & $ 2.450 \pm 0.082 $ & $ 3.228 \pm 0.084 $ & $ 0.901 \pm 0.005 $ \\
+    \hline
+    $T_{1-6}$ & 239 & 1734 & $ 2.551 \pm 0.125 $ & $ 3.445 \pm 0.085 $ & $ 0.876 \pm 0.002 $ \\
+    \hline
+    % $T_{1-7}$ &  &  \\
+    % \hline
+    % $T_{1-8}$ &  &  \\
+    % \hline
+    % $T_{1-9}$ &  &  \\
+    % \hline
+    \end{tabular}
+    \caption{Impact of randomness on AdaBoost performance with fixed-window data}
+    \label{tab:random}
+\end{center}
+\end{table}
+
+
+% \begin{figure}[h]
+%     \centering
+%     \includegraphics[width=1\textwidth]{ecarttypeadafixed.png}
+%     \caption{Impact of randomness on AdaBoost performance with fixed-window data }
+%     \label{fig:random}
+% \end{figure}
+%\FloatBarrier
+
+
+The results (Table~\ref{tab:random}) indicate that the variability due to randomness remains limited. This suggests that the model is relatively stable. For the following experiments, we will consider that a single function call is accurate enough. A multiple function call strategy will only be used in the case of an outlier value.
+
+
+\section{Hyperparameter tuning}
+
+Table~\ref{tab:hyperparameters}indicate for each datafile the best parameters found by a grid search.
+%\FloatBarrier
+
+\begin{table}[htbp]
+\begin{center}    
+    \begin{tabular}{|l|r|r|r|r|l|r|}
+    \hline
+    training & nb samples & nb features & tree depth & learning rate & loss function & nb iterations \\
+    \hline 
+    $T_1$ & 3776 & 289 & 10 & 0.1 & exponential & 300 \\
+    \hline
+    $T_{1-2}$ & 2917 & 578 & 10 & 1 & linear & 300 \\
+    \hline
+    $T_{1-3}$ & 2378 & 867 & 10 & 1 & square & 200 \\
+    \hline
+    $T_{1-4}$ & 1697 & 1156 & 10 & 1 & linear & 300 \\
+    \hline
+    $T_{1-5}$ & 510 & 1445 & 5 & 1 & exponential & 100 \\
+    \hline
+    $T_{1-6}$ & 239 & 1734 & 10 & 0.1 & linear & 300 \\
+    \hline
+    \end{tabular}
+    \caption{Optimised hyperparameters on AdaBoost  with fixed-window data}
+    \label{tab:hyperparameters}
+\end{center}
+\end{table}
+%\FloatBarrier
+
+The  variability of the results highlights the importance of selecting appropriate hyperparameters via a different grid search for each new experiment.
+
+% \begin{figure}[h]
+%     \centering
+%     \includegraphics[width=1\textwidth]{hyperparametre.png}
+%     \caption{Optimised hyperparameters on AdaBoost  with fixed-window data }
+%     \label{fig:random}
+% \end{figure}
+
+
+\section{Conclusions}
+
+Our experiments suggest that the best strategy is to avoid imputing missing data, that running the model once is sufficient, and that hyperparameters optimization must be performed for each new dataset configuration.
+
+We applied this methodology to all subsequent experiments to evaluate the performance of AdaBoost, Gradient Boosting, and XGBoost algorithms. The following figures display the  results for each evaluation metric depending on the type of data used and the boosting algorithm considered.
+
+
+
+% D'une manière générale : éviter de faire de la mise en page explicite en Latex (c'est justement son point fort, produire automatiquement la mise en page et permettre de se concentrer sur le fond). Il vaut mieux laisser les figures se positionner et y faire référence explicitement dans le texte.
+
+
+
+
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%% FIXED WINDOW DATA %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{Fixed window data}
+%\FloatBarrier
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%% MAE %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=14cm,
+    height=6cm,
+    %xlabel={Number of trimesters in input data},
+    ylabel={MAE},
+    %title={MAE comparison on fixed window data},
+   legend style={
+    at={(0.5,1.02)},
+    anchor=south,
+    legend columns=-1
+},
+      grid=major
+]
+
+% AdaBoost
+\addplot[
+    color=red,
+    mark=*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=MAE
+]
+{adaboost_fixedcsv.csv};
+\addlegendentry{AdaBoost}
+
+% Gradient Boosting
+\addplot[
+    color=blue,
+    mark=square*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=MAE
+]
+{gradboost_fixedcsv.csv};
+\addlegendentry{Gradient Boosting}
+
+% XGBoost
+\addplot[
+    color=green,
+    mark=triangle*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=MAE
+]
+{xgb_fixedcsv.csv};
+\addlegendentry{XGBoost}
+
+\end{axis}
+\end{tikzpicture}
+%\caption{MAE comparison using fixed window data}
+%\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%% RMSE %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%\begin{figure}[htbp]
+%\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=14cm,
+    height=6cm,
+    %xlabel={Number of trimesters in input data},
+    ylabel={RMSE},
+    %title={RMSE comparison on fixed window data},
+    legend style={anchor=north east},
+    grid=major
+]
+
+% AdaBoost
+\addplot[
+    color=red,
+    mark=*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=RMSE
+]
+{adaboost_fixedcsv.csv};
+
+% Gradient Boosting
+\addplot[
+    color=blue,
+    mark=square*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=RMSE
+]
+{gradboost_fixedcsv.csv};
+
+% XGBoost
+\addplot[
+    color=green,
+    mark=triangle*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=RMSE
+]
+{xgb_fixedcsv.csv};
+
+\end{axis}
+\end{tikzpicture}
+%\caption{RMSE comparison using fixed window data}
+%\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%% R2 %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%\begin{figure}[htbp]
+%\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=14cm,
+    height=6cm,
+    xlabel={Number of trimesters in input data},
+    ylabel={$R^2$},
+    %title={$R^2$ comparison on fixed window data},
+    legend style={anchor=south east},
+    grid=major
+]
+
+% AdaBoost
+\addplot[
+    color=red,
+    mark=*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=R2
+]
+{adaboost_fixedcsv.csv};
+% Gradient Boosting
+\addplot[
+    color=blue,
+    mark=square*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=R2
+]
+{gradboost_fixedcsv.csv};
+
+% XGBoost
+\addplot[
+    color=green,
+    mark=triangle*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=R2
+]
+{xgb_fixedcsv.csv};
+
+\end{axis}
+\end{tikzpicture}
+\caption{MAE, RMSE and $R^2$ comparison using fixed window data}
+\label{fig:results-fixed}
+\end{figure}
+
+
+
+%\FloatBarrier
+The results (Figure~\ref{fig:results-fixed}) tend to show that increasing the number of trimesters used to predict the next ALSFRS-R score improves the prediction performance, leading to lower MAE and RMSE values and higher $R^2$ scores. This suggests that although fewer patients are followed over longer periods of time, resulting in fewer data instances, the richer temporal information available for each patient compensates for this limitation and even improves the overall predictive performance.
+%%%%%%%%%%%%%%%%%%%% SLIDING WINDOW DATA %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{Sliding window data}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%% MAE %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=14cm,
+    height=6cm,
+    %xlabel={Number of trimesters in input data},
+    ylabel={MAE},
+    %title={MAE comparison on sliding window data},
+   legend style={
+    at={(0.5,1.02)},
+    anchor=south,
+    legend columns=-1
+},
+      grid=major
+]
+
+% AdaBoost
+\addplot[
+    color=red,
+    mark=*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=MAE
+]
+{adaboost_combinedcsv.csv};
+\addlegendentry{AdaBoost}
+
+% Gradient Boosting
+\addplot[
+    color=blue,
+    mark=square*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=MAE
+]
+{gradboost_combinedcsv.csv};
+\addlegendentry{Gradient Boosting}
+
+% XGBoost
+\addplot[
+    color=green,
+    mark=triangle*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=MAE
+]
+{xgb_combinedcsv.csv};
+\addlegendentry{XGBoost}
+
+\end{axis}
+\end{tikzpicture}
+%\caption{MAE comparison using sliding window data}
+%\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%% RMSE %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%\begin{figure}[htbp]
+%\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=14cm,
+    height=6cm,
+    %xlabel={Number of trimesters in input data},
+    ylabel={RMSE},
+    %title={RMSE comparison on sliding window data},
+    legend style={anchor=north east},
+    grid=major
+]
+
+% AdaBoost
+\addplot[
+    color=red,
+    mark=*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=RMSE
+]
+{adaboost_combinedcsv.csv};
+
+% Gradient Boosting
+\addplot[
+    color=blue,
+    mark=square*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=RMSE
+]
+{gradboost_combinedcsv.csv};
+
+% XGBoost
+\addplot[
+    color=green,
+    mark=triangle*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=RMSE
+]
+{xgb_combinedcsv.csv};
+
+\end{axis}
+\end{tikzpicture}
+%\caption{RMSE comparison using sliding window data}
+%\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%% R2 %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%\begin{figure}[htbp]
+%\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=14cm,
+    height=6cm,
+    xlabel={Number of trimesters in input data},
+    ylabel={$R^2$},
+    %title={$R^2$ comparison on sliding window data},
+    legend style={anchor=south east},
+    grid=major
+]
+
+% AdaBoost
+\addplot[
+    color=red,
+    mark=*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=R2
+]
+{adaboost_combinedcsv.csv};
+
+% Gradient Boosting
+\addplot[
+    color=blue,
+    mark=square*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=R2
+]
+{gradboost_combinedcsv.csv};
+
+% XGBoost
+\addplot[
+    color=green,
+    mark=triangle*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=R2
+]
+{xgb_combinedcsv.csv};
+
+\end{axis}
+\end{tikzpicture}
+\caption{MAE, RMSE and $R^2$ comparison using sliding window data}
+\label{fig:results-sliding}
+\end{figure}
+
+%\FloatBarrier
+Figure~\ref{fig:results-sliding} shows that when training on a short time periods (1–2 trimesters), the results are significantly better. This can be explained by the fact that the number of training instances is much larger in this setting. However, in contrast to the fixed data approach, the sliding window approach shows that increasing the number of trimesters used for training tends to reduce the prediction performance. A likely explanation is that, in this setting, the number of available training instances decreases much more rapidly as the number of trimesters increases
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%% FIRST SYMPTOMS ALIGNED DATA %%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{First symptoms aligned data}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%% MAE %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=14cm,
+    height=6cm,
+    %xlabel={Number of trimesters in input data},
+    ylabel={MAE},
+    %title={MAE comparison on first symptoms aligned data},
+    legend style={
+    at={(0.5,1.02)},
+    anchor=south,
+    legend columns=-1
+},
+    grid=major
+]
+
+% AdaBoost
+\addplot[
+    color=red,
+    mark=*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=MAE
+]
+{adaboost_firstsymptomscsv.csv};
+\addlegendentry{AdaBoost}
+
+% Gradient Boosting
+\addplot[
+    color=blue,
+    mark=square*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=MAE
+]
+{gradboost_firstsymptomsscsv.csv};
+\addlegendentry{Gradient Boosting}
+
+% XGBoost
+\addplot[
+    color=green,
+    mark=triangle*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=MAE
+]
+{xgb_firstsymptomscsv.csv};
+\addlegendentry{XGBoost}
+
+\end{axis}
+\end{tikzpicture}
+%\caption{MAE comparison using first symptoms aligned data}
+%\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%% RMSE %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%\begin{figure}[htbp]
+%\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=14cm,
+    height=6cm,
+    %xlabel={Number of trimesters in input data},
+    ylabel={RMSE},
+    %title={RMSE comparison on first symptoms aligned data},
+    legend style={anchor=north east},
+    grid=major
+]
+
+% AdaBoost
+\addplot[
+    color=red,
+    mark=*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=RMSE
+]
+{adaboost_firstsymptomscsv.csv};
+
+% Gradient Boosting
+\addplot[
+    color=blue,
+    mark=square*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=RMSE
+]
+{gradboost_firstsymptomsscsv.csv};
+
+% XGBoost
+\addplot[
+    color=green,
+    mark=triangle*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=RMSE
+]
+{xgb_firstsymptomscsv.csv};
+
+\end{axis}
+\end{tikzpicture}
+%\caption{RMSE comparison using first symptoms aligned data}
+%\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%% R2 %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%\begin{figure}[htbp]
+%\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=14cm,
+    height=6cm,
+    xlabel={Number of trimesters in input data},
+    ylabel={$R^2$},
+    %title={$R^2$ comparison on first symptoms aligned data},
+    legend style={anchor=south east},
+    grid=major
+]
+
+% AdaBoost
+\addplot[
+    color=red,
+    mark=*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=R2
+]
+{adaboost_firstsymptomscsv.csv};
+
+% Gradient Boosting
+\addplot[
+    color=blue,
+    mark=square*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=R2
+]
+{gradboost_firstsymptomsscsv.csv};
+
+% XGBoost
+\addplot[
+    color=green,
+    mark=triangle*,
+    solid
+]
+table[
+    col sep=comma,
+    x=intervalle,
+    y=R2
+]
+{xgb_firstsymptomscsv.csv};
+
+\end{axis}
+\end{tikzpicture}
+\caption{MAE, RMSE and $R^2$ values comparison using first symptoms aligned data}
+\label{fig:results-first-symptoms}
+\end{figure}
+
+%\FloatBarrier
+As shown in Figure~\ref{fig:results-first-symptoms}, this method does not perform well for short time periods (up to the fifth trimester), mainly due to the lack of available data in the early stages. However, after this point, the results become relatively good and stable.
+
+%\FloatBarrier
+\subsection{Comparing the different boosting algorithms}
+
+In conclusion, none of the three algorithms clearly outperforms the others, and each type of data representation presents its own advantages. 
+The global results show MAE values ranging from 2.050 to 3.047, RMSE values ranging from 2.798 to 4.221, and $R^2$ values ranging from 0.740 to 0.919.
+The  configurations that achieved the best performances were:
+\begin{itemize}
+    \item{Config1.} Gradient Boosting on data temporally aligned on first symptoms for 10 trimesters achieved the best MAE (2.050) and RMSE (2.798), 
+    \item{Config2.} while Adaboost on sliding-window data for 2 trimester achieved the best $R^2$ (0.919).
+\end{itemize}
+
+
+Figure~\ref{fig:features} displays the most important features identified by the corresponding models.
+The total ALSFRS-R score observed during the last trimester is showing as could be expected: recent values of ALSFRS-R are highly correlated with the target ALSFRS-R value. But earlier ALSFRS-R scores have almost not impact on the prediction. This suggests that theses models do not exploit the medical history (ALSFRS-R evolution through time) to make predictions.
+
+%\FloatBarrier
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    xbar,
+    width=12cm,
+    height=6cm,
+    enlarge y limits=0.15,
+    xlabel={Config1},
+    symbolic y coords={
+        ALSFRS-R total score T-1 last,
+        ALSFRS-R total score T-1 mean,
+        ALSFRS-R total score T-1 min,
+        ALSFRS-R total score T-1 median,
+        ALSFRS-R total score T-1 first
+    },
+    ytick=data,
+    nodes near coords,
+    bar width=8pt,
+    grid=major,
+    xmin=0
+]
+\addplot coordinates {
+    (0.42,ALSFRS-R total score T-1 last)
+    (0.32,ALSFRS-R total score T-1 mean)
+    (0.12,ALSFRS-R total score T-1 min)
+    (0.025,ALSFRS-R total score T-1 median)
+    (0.025,ALSFRS-R total score T-1 first)
+};
+\end{axis}
+\end{tikzpicture}
+%\caption{ feature importance config1 }
+%\end{figure}
+
+%\begin{figure}[htbp]
+%\centering
+\begin{tikzpicture}
+\begin{axis}[
+    xbar,
+    width=12cm,
+    height=6cm,
+    enlarge y limits=0.15,
+    xlabel={Config2},
+    symbolic y coords={
+        ALSFRS-R total score T-1 mean,
+        ALSFRS-R total score T-1 last,
+        ALSFRS-R total score T-1 median,
+        ALSFRS-R total score T-1 min,
+        ALSFRS-R total score T-1 central
+    },
+    ytick=data,
+    nodes near coords,
+    bar width=8pt,
+    grid=major,
+    xmin=0
+]
+\addplot coordinates {
+    (0.68,ALSFRS-R total score T-1 mean)
+    (0.17,ALSFRS-R total score T-1 last)
+    (0.06,ALSFRS-R total score T-1 median)
+    (0.04,ALSFRS-R total score T-1 min)
+};
+\end{axis}
+\end{tikzpicture}
+\caption{Feature importance of Config1 (top) and Config2 (bottom).}
+\label{fig:features}
+\end{figure}
+
+
+
+\chapter{Conclusions}
+
+
+The objective of this project was to evaluate whether boosting methods could improve the prediction of ALSFRS-R evolution compared to the Random Forest approach previously developed by Lucas Bouclier.
+%
+Several boosting algorithms were studied and evaluated, including AdaBoost, Gradient Boosting, and XGBoost.
+
+The table~\ref{tab:RF_boosting} compares performances of the Random Forest baseline method and Gradient Boosting. In all cases but a few, Gradient Boosting outperforms the baseline. In cases where random forest produce better results, boosting performance is very close. The overall improvement is significant (0.14 points over the MAE, or 6\%, in average) but it remains limited.
+
+However, the experiments also suggest that these models are difficult to optimize. Hyperparameter tuning slightly improves the results, but does not lead to major performance gains. Similarly, the choice of the boosting algorithm itself does not appear to have a strong impact on the prediction quality. For example, AdaBoost, which specifically reweights difficult training instances, does not significantly outperform the other boosting methods.
+
+
+
+
+\begin{table}[htbp]
+\begin{center}    
+\begin{tabular}{|l|l|r|r|r|}
+\hline
+training & model & MAE & RMSE & $R^2$ \\
+\hline 
+
+\multicolumn{5}{|c|}{\textit{Fixed windows ALSFRS table}} \\
+\hline
+
+\multirow{2}*{$T_{1-2} \rightarrow T_2$}
+& Random Forest & $2.46 \pm 0.13$ & $\mathbf{3.37} \pm 0.21$ & $\mathbf{0.79} \pm 0.02$ \\
+& Gradient Boosting & \textbf{2.363} & 3.70 & 0.789 \\
+\hline
+
+\multirow{2}*{$T_{1-3} \rightarrow T_3$}
+& Random Forest & $2.55 \pm 0.14$ & $3.50 \pm 0.26$ & $0.83 \pm 0.02$ \\
+& Gradient Boosting & \textbf{2.447} & \textbf{3.392} & \textbf{0.838} \\
+\hline
+
+\multirow{2}*{$T_{1-4} \rightarrow T_4$}
+& Random Forest & $2.47 \pm 0.13$ & $3.39 \pm 0.18$ & $0.86 \pm 0.02$ \\
+&Gradient Boosting & \textbf{2.217} & \textbf{3.024} & \textbf{0.889} \\
+\hline
+
+\multirow{2}*{$T_{1-5} \rightarrow T_5$}
+& Random Forest & $2.58 \pm 0.15$ & $3.53 \pm 0.18$ & $\mathbf{0.87} \pm 0.02$ \\
+& Gradient Boosting & \textbf{2.474} & \textbf{3.307} & 0.882\\
+\hline
+
+\multicolumn{5}{|c|}{\textit{Sliding windows ALSFRS table}} \\
+\hline
+
+\multirow{2}*{$T_{1} \rightarrow T_2$}
+& Random Forest & $2.45 \pm 0.05$ & $3.33 \pm 0.08$ & $0.87 \pm 0.01$ \\
+& Gradient Boosting & \textbf{2.288} & \textbf{3.131} & \textbf{0.906} \\
+\hline
+
+\multirow{2}*{$T_{1-2} \rightarrow T_3$}
+& Random Forest & $2.37 \pm 0.09$ & $3.24 \pm 0.12$ & $0.89 \pm 0.01$ \\
+& Gradient Boosting & \textbf{2.229} & \textbf{2.989} & \textbf{0.915} \\
+\hline
+
+\multirow{2}*{$T_{1-3} \rightarrow T_4$}
+& Random Forest & $\mathbf{2.30} \pm 0.10$ & $\mathbf{3.12} \pm 0.18$ & $\mathbf{0.90} \pm 0.01$ \\
+& Gradient Boosting & 2.356& 3.158 & 0.897 \\
+\hline
+
+\multirow{2}*{$T_{1-4} \rightarrow T_5$}
+& Random Forest & $2.28 \pm 0.12$ & $3.08 \pm 0.14$ & $\mathbf{0.91} \pm 0.01$ \\
+& Gradient Boosting & \textbf{2.058} & \textbf{3.030} & 0.890 \\
+\hline
+
+\multicolumn{5}{|c|}{\textit{First symptoms-aligned ALSFRS table}} \\
+\hline
+
+\multirow{2}*{$T_{1-5} \rightarrow T_6$}
+& Random Forest & $2.58 \pm 0.11$ & $3.52 \pm 0.30$ & $0.83 \pm 0.04$ \\
+& Gradient Boosting & \textbf{2.381} & \textbf{3.216} & \textbf{0.865} \\
+\hline
+
+\multirow{2}*{$T_{1-6} \rightarrow T_7$}
+& Random Forest & $2.49 \pm 0.15$ & $3.40 \pm 0.30$ & $0.85 \pm 0.03$ \\
+& Gradient Boosting & \textbf{2.357} & \textbf{3.042} & \textbf{0.870} \\
+\hline
+
+\multirow{2}*{$T_{1-7} \rightarrow T_8$}
+& Random Forest & $2.55 \pm 0.14$ & $3.44 \pm 0.17$ & $0.86 \pm 0.02$ \\
+& Gradient Boosting & \textbf{2.413} & \textbf{3.338} & 0.863 \\
+\hline
+
+\multirow{2}*{$T_{1-8} \rightarrow T_9$}
+& Random Forest & $2.39 \pm 0.28$ & $3.34 \pm 0.53$ & $0.87 \pm 0.04$ \\
+&Gradient  Boosting & \textbf{2.277} & \textbf{3.141} & \textbf{0.881} \\
+\hline
+
+\multirow{2}*{$T_{1-9} \rightarrow T_{10}$}
+& Random Forest & $2.36 \pm 0.18$ & $3.22 \pm 0.25$ & $0.88 \pm 0.02$ \\
+& Gradient Boosting & \textbf{2.291} & \textbf{3.166} & \textbf{0.888}\\
+\hline
+
+\multirow{2}*{$T_{1-10} \rightarrow T_{11}$}
+& Random Forest & $2.38 \pm 0.18$ & $3.30 \pm 0.36$ & $0.88 \pm 0.03$ \\
+&Gradient  Boosting & \textbf{2.050} & \textbf{2.789} & \textbf{0.914} \\
+\hline
+
+\end{tabular}
+\caption{Comparison between Random Forest and Gradient Boosting models}
+\label{tab:RF_boosting}
+\end{center}
+\end{table}
+
+
+
+%
+\bibliographystyle{abbrv} 
+\bibliography{references}
+
+
+
+
+\end{document}

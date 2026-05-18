@@ -55,7 +55,7 @@ def process(path, median=False, param=None, scores=None, boost=XGBRegressor):
         print(f"Pas assez de données : {path}")
         return -1, -1, -1, nblignes, nbcol, None
 
-    best_param, best_model = param , boost #grid(train, param, scores,boost)
+    best_param, best_model = grid(train, param, scores,boost)
 
     mae, rmse, r2 = learn(best_model, train, test)
 
@@ -70,11 +70,11 @@ def process_iter(path, nb_iter=5, median=False, param=None, scores=None, boost=X
         print(f"Pas assez de données : {path}")
         return -1, -1, -1, nblignes, nbcol, None
 
-    best_param, best_model = param, boost #grid(train, param, scores,boost)
+    best_param, best_model = grid(train, param, scores,boost)
 
     mae_list, rmse_list, r2_list = [], [], []
 
-    for i in range(5):
+    for i in range(nb_iter):
         best_param.update({"random_state": 1 + i})
 
         best_model.set_params(**best_param)

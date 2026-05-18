@@ -19,7 +19,7 @@ import pandas as pd
 
 
 def extract(df, metric):
-    x = df["nb de lignes"]*df["nb de colonnes"]
+    x = df["intervalle"]
     y = df[metric]
     return x, y
 

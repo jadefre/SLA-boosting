@@ -62,7 +62,10 @@ model_ada = AdaBoostRegressor(
 
 param_ada = {
 }
-param = {'estimator__max_depth': 5, 'learning_rate': 0.01, 'loss': 'linear', 'n_estimators': 200}
+param = {'estimator__max_depth': [5,10,15,40], 
+         'learning_rate': [0.01,0.1,1],
+           'loss': ["linear", "square", "exponential"],
+           'n_estimators': [50,100,200,300]}
 
 
 save_res("adaboost_fixed", "fixed", pathsfixed, param=param_ada, scores=scores,boost=model_ada)
